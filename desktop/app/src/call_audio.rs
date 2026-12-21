@@ -51,7 +51,7 @@ struct State {
     phase: Phase,
     source: Option<Source>,
     /// The PC's microphone, going into the call.
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     recorder: Option<crate::platform::audio_in::Recorder>,
     uplink: Option<Arc<nectarlink_core::MirrorStream>>,
 }
@@ -68,7 +68,7 @@ pub fn phase() -> Phase {
 
 /// Whether the phone says `feature` is there to use.
 fn offers(device: DeviceId, feature: &str) -> bool {
-    cfg!(any(windows, target_os = "macos"))
+    cfg!(any(windows, target_os = "linux", target_os = "macos"))
         && core_host::host().hub.read(|s| {
             s.matrices.get(&device).and_then(|m| m.state(feature))
                 == Some(nectarlink_core::FeatureState::Available)
@@ -283,30 +283,30 @@ fn begin(device: DeviceId, source: Source) {
     });
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 pub(crate) use crate::platform::audio_in::MicError;
 
 /// Why the PC's microphone can't be used, asking for access first (macOS asks the first
-/// time); None when it can, and off Windows and macOS, where the sound never moves here.
+/// time); None when it can, and off systems where the sound never moves here.
 async fn microphone_refused() -> Option<MicError> {
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     {
         tokio::task::spawn_blocking(crate::platform::audio_in::request_access).await.ok()?.err()
     }
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
     {
         None
     }
 }
 
-/// Why the microphone can't be recorded, off Windows and macOS.
-#[cfg(not(any(windows, target_os = "macos")))]
+/// Why the microphone can't be recorded, off platforms without microphone capture.
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 #[derive(Debug)]
 pub enum MicError {
     Other(String),
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 impl std::fmt::Display for MicError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let MicError::Other(e) = self;
@@ -327,7 +327,7 @@ pub(crate) fn mic_message(e: &MicError) -> String {
             "Calls",
             "macOS keeps NectarLink off the microphone. Turn on System Settings › Privacy & Security › Microphone › NectarLink, then try again."
         ),
-        #[cfg(any(windows, target_os = "macos"))]
+        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
         MicError::Missing => tr!("Calls", "No microphone on this PC to talk with."),
         MicError::Other(_) => tr!(
             "Calls",
@@ -336,7 +336,7 @@ pub(crate) fn mic_message(e: &MicError) -> String {
     }
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 fn record_into(uplink: &Arc<nectarlink_core::MirrorStream>, device: DeviceId) -> Result<(), MicError> {
     let rate = nectarlink_core::CALLS_AUDIO_RATE;
     let config = MirrorAudioConfig { codec: nectarlink_core::MIRROR_PCM.into(), rate, channels: 1 };
@@ -351,7 +351,7 @@ fn record_into(uplink: &Arc<nectarlink_core::MirrorStream>, device: DeviceId) ->
 }
 
 /// Records the chosen microphone into `uplink`. Blocks a moment.
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 fn recorder(
     uplink: &Arc<nectarlink_core::MirrorStream>,
 ) -> Result<crate::platform::audio_in::Recorder, MicError> {
@@ -365,7 +365,7 @@ fn recorder(
 /// piece handed to `on_pcm` with the time, in microseconds, its sound starts
 /// at (counted in samples from the first). The call audio test records
 /// through this too. Blocks a moment.
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 pub(crate) fn recorder_with(
     mut on_pcm: impl FnMut(u64, Vec<u8>) + Send + 'static,
 ) -> Result<crate::platform::audio_in::Recorder, MicError> {
@@ -380,16 +380,16 @@ pub(crate) fn recorder_with(
 
 /// What stands for a recording off Windows and macOS: never made, but it has a
 /// type of its own (not `()`) and a drop, like a real recorder.
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 pub(crate) struct NoRecorder;
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 impl Drop for NoRecorder {
     fn drop(&mut self) {}
 }
 
-/// There's no recording off Windows and macOS.
-#[cfg(not(any(windows, target_os = "macos")))]
+/// There is no recording on unsupported platforms.
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 pub(crate) fn recorder_with(
     _on_pcm: impl FnMut(u64, Vec<u8>) + Send + 'static,
 ) -> Result<NoRecorder, MicError> {
@@ -410,9 +410,9 @@ pub fn chosen_mic() -> Option<String> {
 /// The PC's microphones, and the one calls record: the chosen one while
 /// it's there, else Windows' default communications microphone.
 pub fn mics() -> (Vec<nectarlink_core::AudioOutputDevice>, Option<String>) {
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     let devices = crate::platform::audio::input_devices();
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
     let devices: Vec<nectarlink_core::AudioOutputDevice> = Vec::new();
     let chosen = chosen_mic().filter(|id| devices.iter().any(|d| &d.id == id));
     let current = chosen.or_else(|| devices.iter().find(|d| d.is_default).map(|d| d.id.clone()));
@@ -438,13 +438,13 @@ pub fn set_mic(id: String) {
     if let Err(e) = saved {
         tracing::warn!(error = %e, "can't save the call microphone");
     }
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     switch_mic();
     core_host::host().hub.changed(Changes::CALLS);
 }
 
 /// A call sounding here moves to the microphone just chosen.
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 fn switch_mic() {
     let (old, uplink) = state(|s| match s.phase {
         Phase::Live(_) => (s.recorder.take(), s.uplink.clone()),
@@ -465,7 +465,7 @@ fn switch_mic() {
     }
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 fn record_into(_uplink: &Arc<nectarlink_core::MirrorStream>, _device: DeviceId) -> Result<(), MicError> {
     Err(MicError::Other("not on this system".into()))
 }
@@ -492,9 +492,9 @@ pub fn end(device: DeviceId) -> bool {
         }
         s.phase = Phase::Off;
         s.source = None;
-        #[cfg(any(windows, target_os = "macos"))]
+        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
         let recorder = s.recorder.take();
-        #[cfg(not(any(windows, target_os = "macos")))]
+        #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
         let recorder = ();
         (recorder, s.uplink.take())
     };
