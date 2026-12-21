@@ -778,7 +778,7 @@ fn source_info(chosen: Option<String>) -> Source {
     Source { name: device.map(|d| d.name.clone()).unwrap_or_default(), ..Source::default() }
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 fn source_info(_chosen: Option<String>) -> Source {
     Source::default()
 }
@@ -797,7 +797,7 @@ fn output_name() -> String {
         .unwrap_or_default()
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 fn output_name() -> String {
     String::new()
 }
