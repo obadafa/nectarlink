@@ -56,7 +56,8 @@ Per paired device:
 | :--- | :--- | :--- |
 | **Media during calls** | **Pause** on Windows and Linux, **Nothing** on macOS | What media playing on this PC does when your phone rings or is in a call: **Pause** it and play it again when the call ends, **Lower the volume** to a quarter and put it back where it was afterwards (also after a crash, at the next start; a level you set during the call is kept), or **Nothing**. If the call's sound moves to this PC, a lowered volume comes back and the media pauses instead on Windows and Linux. On macOS, **Pause** is unavailable and a saved **Pause** acts as **Nothing**. |
 | **Not for calls my phone keeps quiet** *(shown unless Media during calls is Nothing)* | **On** | Leaves PC media alone while a call rings that your phone keeps quiet: Do Not Disturb holds it back, or the ringer is on vibrate or silent. Answering it pauses or lowers the media as usual. |
-| **Microphone for calls** *(Windows and macOS)* | System default | Which microphone this PC uses when you talk through it on a call. |
+| **Microphone for calls** | System default | Which microphone this PC uses when you talk through it on a call. |
+| **Bluetooth call audio (HFP)** | **On** | Offers to connect this PC to the phone over Bluetooth as a headset, to carry a call's sound besides NectarLink's own connection (**Connect PC audio** on the Calls page). Off, that offer is gone and NectarLink doesn't touch the phone's Bluetooth audio profile. |
 | **Test call audio** | **Test** button | Speak into this PC's microphone and hear it come back through the phone, with the levels a call would use. Works without a call. |
 | **Also use the Mac's Contacts** *(macOS)* | **Off** | Adds the people only this Mac knows, for names and pictures on calls and messages. macOS asks once. |
 

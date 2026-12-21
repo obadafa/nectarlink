@@ -40,7 +40,7 @@ SettingsSection {
 
         // Calls through this PC (call.audio): what a phone call uses here.
         Card {
-            readonly property bool platformExcluded: Qt.platform.os !== "windows" && !page.onMac
+            readonly property bool platformExcluded: Qt.platform.os !== "windows" && Qt.platform.os !== "linux" && !page.onMac
             visible: !platformExcluded
             width: parent.width
             Column {
@@ -85,6 +85,27 @@ SettingsSection {
                         size: "sm"
                         text: qsTranslate("SettingsPage", "Test")
                         onClicked: callAudioTestSheet.open()
+                    }
+                }
+            }
+        }
+        // Calls over Bluetooth (HFP): the PC as the phone's headset, besides NectarLink's own connection.
+        Card {
+            width: parent.width
+            Column {
+                width: parent.width
+                spacing: 6
+                Txt { text: qsTranslate("SettingsPage", "Bluetooth"); role: "label"; muted: true }
+                ListRow {
+                    objectName: "callHfpRow"
+                    width: parent.width
+                    iconPath: StrokeIcons.call
+                    title: qsTranslate("SettingsPage", "Bluetooth call audio (HFP)")
+                    description: qsTranslate("SettingsPage", "Offers to connect this PC to the phone over Bluetooth as a headset, to carry a call's sound there instead of over NectarLink's own connection. Turn off to use only NectarLink's connection, so the phone is never a Bluetooth headset or microphone here.")
+                    Toggle {
+                        label: qsTranslate("SettingsPage", "Bluetooth call audio (HFP)")
+                        checked: Preferences.callHfp
+                        onToggled: (on) => Preferences.callHfp = on
                     }
                 }
             }

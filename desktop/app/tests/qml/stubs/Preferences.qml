@@ -507,6 +507,7 @@ QtObject {
     property bool localApiPrivate: false
     property string localApiTokenPath: ""
     property bool localContactsSystem: false
+    property bool callHfp: true
     function localFolder(url) { return "" }
     property int mirrorFps: 60
     property string mirrorQuality: "auto"

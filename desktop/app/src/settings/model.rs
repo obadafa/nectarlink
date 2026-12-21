@@ -408,6 +408,12 @@ pub struct Settings {
     /// Log more: the USB cable, the connection and the call's sound, for chasing a problem.
     #[serde(default, alias = "detailed_log")]
     pub detailed_log: bool,
+    /// Bluetooth call audio (HFP): the Calls page offers to connect this PC to
+    /// the phone as a headset, as a way to carry a call's sound besides
+    /// NectarLink's own connection. Off hides that and never touches the
+    /// Bluetooth audio profile.
+    #[serde(default = "default_true", alias = "call_hfp")]
+    pub call_hfp: bool,
     /// Also use this computer's own address book (the Mac's Contacts) for names,
     /// pictures and new-message suggestions, next to the phone's contacts.
     #[serde(default, alias = "local_contacts_system")]
@@ -1045,6 +1051,7 @@ impl Default for Settings {
             media_tray_middle_double_click: default_media_tray_middle_double_click(),
             detailed_log: false,
             local_contacts_system: false,
+            call_hfp: true,
             auto_clipboard: true,
             clipboard_history: true,
             clipboard_move_to_top: true,

@@ -55,6 +55,7 @@ impl qobject::Preferences {
             .set_media_tray_middle_double_click(QString::from(&settings.media_tray_middle_double_click));
         self.as_mut().set_detailed_log(settings.detailed_log);
         self.as_mut().set_local_contacts_system(settings.local_contacts_system);
+        self.as_mut().set_call_hfp(settings.call_hfp);
         self.as_mut().set_auto_clipboard(settings.auto_clipboard);
         crate::clipboard::set_auto_send(settings.auto_clipboard);
         self.as_mut().set_clipboard_history(settings.clipboard_history);
@@ -415,6 +416,12 @@ impl qobject::Preferences {
         self.as_mut()
             .on_detailed_log_changed(|p| {
                 crate::logging::set_detailed(p.detailed_log);
+                p.save();
+            })
+            .release();
+        self.as_mut()
+            .on_call_hfp_changed(|p| {
+                crate::calls::set_hfp_enabled(p.call_hfp);
                 p.save();
             })
             .release();

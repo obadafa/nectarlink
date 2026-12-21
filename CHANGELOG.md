@@ -8,6 +8,12 @@ change things that need a step from you, and its notes say so.
 
 ### New
 
+- **Calls on Linux can move to the PC over NectarLink's connection.** **On PC** now works on
+  Linux as it does on Windows and macOS: you hear the other person from the PC and talk into the
+  PC's microphone (**Settings › Calls › Microphone for calls**), not the phone's. A connected
+  phone's Bluetooth microphone is never taken for the PC's.
+- **Bluetooth call audio (HFP) switch.** **Settings › Calls › Bluetooth call audio (HFP)**, on by
+  default, turns off the offer to carry calls over Bluetooth as a headset.
 - **Hide pages from the sidebar.** In **Settings › Appearance › Sidebar pages › Edit pages**, or
   **Reorder pages…** from a right-click in the sidebar, each page has a switch. Turn it off and the
   page's button leaves the sidebar, keeping its place for later; the page still opens from the

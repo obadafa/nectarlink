@@ -56,7 +56,7 @@ With `Elevated` on Android 13 or newer, the call in progress can move to your PC
 
 Use headphones if you can: on speakers, your PC's microphone also picks up the other person.
 
-On Windows, calls use Windows' default communications microphone, and on a Mac the system's default microphone. To pick another one, go to **Settings › Calls › Microphone for calls**; a change applies to a call that's already on the PC too.
+On Windows, calls use Windows' default communications microphone, on a Mac the system's default microphone, and on Linux the default microphone of PipeWire or PulseAudio. On Linux, a Bluetooth source is never the default: when your phone is connected to the PC as a Bluetooth headset, its own microphone is not taken for the PC's. Pick it under **Microphone for calls** if you really want it. To pick another one, go to **Settings › Calls › Microphone for calls**; a change applies to a call that's already on the PC too.
 
 If Windows' default communications microphone is off or missing, NectarLink uses the default microphone instead. If NectarLink says Windows keeps it off the microphone, turn on **Settings › Privacy & security › Microphone › Let desktop apps access your microphone** in Windows.
 
@@ -64,7 +64,9 @@ Whether your phone allows this is up to its maker: the phone's audio system must
 
 A voice chat in another app (a game party or a chat app) can move to your PC too, on Windows and macOS: on the **Calls** page, under **Voice chats**, click **Find voice chats** and then **On PC** beside the app. The sound goes back to the phone when you leave the chat or click **Back to phone**. This needs `Elevated` on Android 13 or newer.
 
-On Linux, call audio goes to the PC over Bluetooth instead, as for a headset.
+On Linux, **On PC** works the same way, over NectarLink's own connection. It needs `parec` or `pw-record` (PulseAudio or PipeWire) to record the microphone. Moving a call to the PC lets go of a Bluetooth call audio connection (HFP) made earlier.
+
+Calls can also be carried over Bluetooth, as for a headset: with the phone paired in the PC's Bluetooth settings, the **Calls** page offers **Connect PC audio**. If you only want NectarLink's own connection, turn off **Settings › Calls › Bluetooth call audio (HFP)**: the offer goes away and NectarLink never switches the phone's Bluetooth audio profile.
 
 ### Testing the sound without a call
 

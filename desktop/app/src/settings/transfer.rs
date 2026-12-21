@@ -105,6 +105,7 @@ pub const EXPORTED_KEYS: &[&str] = &[
     "batteryAlerts",
     "batteryFullThreshold",
     "batteryLowThreshold",
+    "callHfp",
     "callMedia",
     "callMediaSkipQuiet",
     "disconnectAlerts",

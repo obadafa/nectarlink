@@ -391,8 +391,28 @@ pub(crate) fn parse_pactl_sources(list_out: &str, default_source: Option<&str>) 
         }
     }
     flush(&mut current_id, &mut current_desc, &mut out);
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    // The default source is the PC's own microphone for a call. A Bluetooth
+    // source is a connected phone's microphone (or a headset's) and is only
+    // used when picked: while the phone is connected as a headset the system
+    // can make it the default, and the call would carry the phone's own sound
+    // back to the other party instead of the PC's.
+    if out.iter().any(|d| d.is_default && is_bluetooth_source(&d.id)) {
+        for d in &mut out {
+            d.is_default = false;
+        }
+        if let Some(first) = out.iter_mut().find(|d| !is_bluetooth_source(&d.id)) {
+            first.is_default = true;
+        }
+    }
     out.sort_by(|a, b| b.is_default.cmp(&a.is_default).then_with(|| a.name.cmp(&b.name)));
     out
+}
+
+/// Whether a PulseAudio/PipeWire source is a Bluetooth device's
+/// (`bluez_input.…`, `bluez_source.…`).
+pub(crate) fn is_bluetooth_source(id: &str) -> bool {
+    id.starts_with("bluez_")
 }
 
 /// Available microphones from the active PipeWire/PulseAudio session.
@@ -492,6 +512,33 @@ fn watch_thread(changed: fn()) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const SOURCES: &str = "Source #1\n\tName: alsa_output.pci.analog-stereo.monitor\n\tDescription: Monitor of Built-in Audio\nSource #2\n\tName: alsa_input.pci.analog-stereo\n\tDescription: Built-in Audio Analog Stereo\nSource #3\n\tName: bluez_input.AA_BB_CC_DD_EE_FF.0\n\tDescription: Pixel 9 Pro\n";
+
+    #[test]
+    fn sources_skip_monitors_and_mark_the_default() {
+        let list = parse_pactl_sources(SOURCES, Some("alsa_input.pci.analog-stereo"));
+        let ids: Vec<_> = list.iter().map(|d| d.id.as_str()).collect();
+        assert_eq!(ids, ["alsa_input.pci.analog-stereo", "bluez_input.AA_BB_CC_DD_EE_FF.0"]);
+        assert!(list[0].is_default && !list[1].is_default);
+    }
+
+    #[test]
+    fn a_bluetooth_default_source_is_not_the_call_microphone() {
+        // A phone connected as a headset can be made the default source.
+        let list = parse_pactl_sources(SOURCES, Some("bluez_input.AA_BB_CC_DD_EE_FF.0"));
+        let default: Vec<_> = list.iter().filter(|d| d.is_default).map(|d| d.id.as_str()).collect();
+        assert_eq!(default, ["alsa_input.pci.analog-stereo"]);
+        // It stays in the list, for anyone who picks it.
+        assert!(list.iter().any(|d| d.id.starts_with("bluez_")));
+    }
+
+    #[test]
+    fn only_bluez_sources_are_bluetooth() {
+        assert!(is_bluetooth_source("bluez_input.AA_BB_CC_DD_EE_FF.0"));
+        assert!(is_bluetooth_source("bluez_source.AA_BB.handsfree_head_unit"));
+        assert!(!is_bluetooth_source("alsa_input.usb-Mic.mono-fallback"));
+    }
 
     #[test]
     fn a_failed_or_missing_pactl_is_an_error() {

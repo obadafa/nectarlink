@@ -934,6 +934,7 @@ pub fn reduce_motion() -> bool {
 impl Settings {
     pub fn apply_runtime(&self) {
         crate::local_contacts::configure(self.local_contacts_system);
+        crate::calls::set_hfp_enabled(self.call_hfp);
         set_reduce_motion_choice(&self.reduce_motion);
         set_hide_tray_icon(self.hide_tray_icon);
         #[cfg(any(windows, target_os = "linux", target_os = "macos"))]

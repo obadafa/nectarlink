@@ -120,13 +120,36 @@ pub(super) fn note_call_ended(device: DeviceId) {
         }
         all_done
     });
-    if all_done {
+    if all_done && hfp_enabled() {
         let _ = std::thread::Builder::new().name("hfp-disconnect".into()).spawn(|| {
             bt_hfp::disconnect_audio();
             refresh_hfp_cache(None);
             page_changed();
         });
     }
+}
+
+/// Whether Bluetooth call audio (HFP) is offered (Settings › Calls).
+static HFP_ENABLED: AtomicBool = AtomicBool::new(true);
+
+/// Settings › Calls › Bluetooth call audio changed. Off, the PC stops offering to
+/// carry calls over Bluetooth; one already connected is let go of.
+pub fn set_hfp_enabled(on: bool) {
+    if HFP_ENABLED.swap(on, Ordering::Relaxed) == on {
+        return;
+    }
+    let _ = std::thread::Builder::new().name("hfp-toggle".into()).spawn(move || {
+        if on {
+            refresh_hfp_cache(None);
+        } else {
+            bt_hfp::disconnect_audio();
+        }
+        page_changed();
+    });
+}
+
+pub fn hfp_enabled() -> bool {
+    HFP_ENABLED.load(Ordering::Relaxed)
 }
 
 static HFP_CACHE: Mutex<Option<(Option<DeviceId>, bt_hfp::HfpStatus)>> = Mutex::new(None);
@@ -151,6 +174,9 @@ pub(super) fn refresh_hfp_cache_async(device: Option<DeviceId>) {
 
 /// Returns the current Bluetooth HFP / PC audio status for `device`.
 pub fn hfp_status(device: Option<DeviceId>) -> bt_hfp::HfpStatus {
+    if !hfp_enabled() {
+        return bt_hfp::HfpStatus::default();
+    }
     let target = device.or_else(|| page_state(|s| s.device));
     if let Ok(mut guard) = HFP_CACHE.lock() {
         if let Some((cached_dev, status)) = guard.as_ref()
@@ -169,6 +195,9 @@ pub fn hfp_status(device: Option<DeviceId>) -> bt_hfp::HfpStatus {
 
 /// Opens a Bluetooth connection to route call audio through this PC.
 pub fn connect_pc_audio(device: Option<DeviceId>) {
+    if !hfp_enabled() {
+        return;
+    }
     let target = device.or_else(|| page_state(|s| s.device));
     let name = target.map(phone_name);
     let _ =

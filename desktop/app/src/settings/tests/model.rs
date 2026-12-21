@@ -170,6 +170,7 @@ fn round_trips_and_defaults() {
         media_tray_middle_double_click: "none".into(),
         detailed_log: true,
         local_contacts_system: true,
+        call_hfp: false,
         auto_clipboard: false,
         clipboard_history: false,
         clipboard_move_to_top: false,

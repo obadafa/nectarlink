@@ -248,6 +248,12 @@ fn begin(device: DeviceId, source: Source) {
         }
         // The call plays from these speakers now: not at a volume lowered for it (#1090).
         crate::calls::call_sound_here();
+        // Two routes at once would make the phone a headset as well: its Bluetooth
+        // microphone would then be a source on this PC.
+        #[cfg(target_os = "linux")]
+        let _ = std::thread::Builder::new().name("hfp-release".into()).spawn(|| {
+            crate::platform::bt_hfp::disconnect_audio();
+        });
         let uplink = match node.call_audio_open(device, true).await {
             Ok(stream) => Arc::new(stream),
             Err(e) => {
@@ -370,7 +376,17 @@ pub(crate) fn recorder_with(
 ) -> Result<crate::platform::audio_in::Recorder, MicError> {
     let rate = nectarlink_core::CALLS_AUDIO_RATE;
     let mut samples = 0u64;
-    crate::platform::audio_in::Recorder::start(chosen_mic(), rate, move |pcm| {
+    // Linux has no "default communications microphone": name the source, so a
+    // Bluetooth default (a connected phone's own microphone) is never recorded.
+    #[cfg(target_os = "linux")]
+    let mic = {
+        let mic = mics().1;
+        tracing::info!(source = ?mic, "recording the PC's microphone for the call");
+        mic
+    };
+    #[cfg(not(target_os = "linux"))]
+    let mic = chosen_mic();
+    crate::platform::audio_in::Recorder::start(mic, rate, move |pcm| {
         let time_us = samples * 1_000_000 / u64::from(rate);
         samples += pcm.len() as u64 / 2;
         on_pcm(time_us, pcm);

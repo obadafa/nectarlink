@@ -91,6 +91,8 @@ pub mod qobject {
         #[qproperty(bool, detailed_log, cxx_name = "detailedLog")]
         /// Use this computer's own contacts (the Mac's Contacts) as well as the phone's.
         #[qproperty(bool, local_contacts_system, cxx_name = "localContactsSystem")]
+        /// Offer Bluetooth call audio (HFP) on the Calls page.
+        #[qproperty(bool, call_hfp, cxx_name = "callHfp")]
         /// Send what's copied on this PC to connected phones.
         #[qproperty(bool, auto_clipboard)]
         /// Keep the last 50 synced clips in encrypted local history.
@@ -854,6 +856,7 @@ pub struct PreferencesRust {
     media_tray_middle_double_click: QString,
     detailed_log: bool,
     local_contacts_system: bool,
+    call_hfp: bool,
     auto_clipboard: bool,
     clipboard_history: bool,
     clipboard_move_to_top: bool,
@@ -2072,6 +2075,7 @@ impl qobject::Preferences {
             ),
             detailed_log: p.detailed_log,
             local_contacts_system: p.local_contacts_system,
+            call_hfp: p.call_hfp,
             auto_clipboard: p.auto_clipboard,
             clipboard_history: p.clipboard_history,
             clipboard_move_to_top: p.clipboard_move_to_top,
