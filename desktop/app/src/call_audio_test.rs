@@ -44,7 +44,7 @@ const BYTES_PER_SECOND: usize = nectarlink_core::CALLS_AUDIO_RATE as usize * 2;
 
 /// Whether this system has a call's sound to test.
 pub fn supported() -> bool {
-    cfg!(any(windows, target_os = "macos"))
+    cfg!(any(windows, target_os = "linux", target_os = "macos"))
 }
 
 // ---- Levels ----
@@ -751,6 +751,19 @@ fn source_info(chosen: Option<String>) -> Source {
         bluetooth: format.as_ref().is_some_and(|f| f.bluetooth),
         system_volume: crate::platform::audio::input_volume(),
     }
+}
+
+
+/// Linux reports the selected source name; the capture backend supplies
+/// 16 kHz mono PCM regardless of the microphone's native format.
+#[cfg(target_os = "linux")]
+fn source_info(chosen: Option<String>) -> Source {
+    let devices = crate::platform::audio::input_devices();
+    let device = devices
+        .iter()
+        .find(|d| chosen.as_deref() == Some(d.id.as_str()))
+        .or_else(|| devices.iter().find(|d| d.is_default));
+    Source { name: device.map(|d| d.name.clone()).unwrap_or_default(), ..Source::default() }
 }
 
 /// Windows tells only the microphone's name here: its own format is up to
