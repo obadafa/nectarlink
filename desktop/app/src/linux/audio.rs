@@ -350,6 +350,65 @@ pub fn output_devices() -> Vec<AudioOutputDevice> {
     Vec::new()
 }
 
+
+/// Parses `pactl list sources` output and marks the default source first.
+pub(crate) fn parse_pactl_sources(list_out: &str, default_source: Option<&str>) -> Vec<AudioOutputDevice> {
+    let default_trimmed = default_source.map(str::trim).filter(|s| !s.is_empty());
+    let mut out = Vec::new();
+    let mut current_id: Option<String> = None;
+    let mut current_desc: Option<String> = None;
+    let flush = |id: &mut Option<String>, desc: &mut Option<String>, out: &mut Vec<AudioOutputDevice>| {
+        if let Some(source_id) = id.take() {
+            // Monitor sources are playback loopbacks, not microphones.
+            if !source_id.ends_with(".monitor") {
+                let name = desc.take().filter(|d| !d.is_empty()).unwrap_or_else(|| source_id.clone());
+                out.push(AudioOutputDevice {
+                    is_default: default_trimmed == Some(source_id.as_str()),
+                    id: source_id,
+                    name,
+                });
+            } else {
+                *desc = None;
+            }
+        } else {
+            *desc = None;
+        }
+    };
+    for raw_line in list_out.lines() {
+        let line = raw_line.trim();
+        if line.starts_with("Source #") {
+            flush(&mut current_id, &mut current_desc, &mut out);
+        } else if let Some(rest) = line.strip_prefix("Name:") {
+            let id = rest.trim();
+            if !id.is_empty() && current_id.is_none() {
+                current_id = Some(id.to_owned());
+            }
+        } else if let Some(rest) = line.strip_prefix("Description:") {
+            let desc = rest.trim();
+            if !desc.is_empty() && current_desc.is_none() {
+                current_desc = Some(desc.to_owned());
+            }
+        }
+    }
+    flush(&mut current_id, &mut current_desc, &mut out);
+    out.sort_by(|a, b| b.is_default.cmp(&a.is_default).then_with(|| a.name.cmp(&b.name)));
+    out
+}
+
+/// Available microphones from the active PipeWire/PulseAudio session.
+pub fn input_devices() -> Vec<AudioOutputDevice> {
+    let default = super::run_cmd_timeout("pactl", &["get-default-source"], CMD_TIMEOUT)
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+        .filter(|s| !s.is_empty());
+    if let Some(list) = super::run_cmd_timeout("pactl", &["list", "sources"], CMD_TIMEOUT)
+        .filter(|o| o.status.success())
+    {
+        return parse_pactl_sources(&String::from_utf8_lossy(&list.stdout), default.as_deref());
+    }
+    Vec::new()
+}
+
 /// Switches the system default output sink to `id`.
 pub fn set_default_output_device(id: &str) -> Result<(), String> {
     let trimmed = id.trim();
