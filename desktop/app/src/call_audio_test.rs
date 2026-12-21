@@ -788,7 +788,7 @@ fn output_name() -> String {
     crate::platform::audio::default_output_name().unwrap_or_default()
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn output_name() -> String {
     crate::platform::audio::output_devices()
         .into_iter()
@@ -1011,7 +1011,7 @@ mod tests {
 
     /// Needs a microphone and speakers: records 5 s and plays them back
     /// (`cargo test -p nectarlink-desktop -- --ignored a_local_test_runs`).
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     #[test]
     #[ignore = "records the microphone and plays sound"]
     fn a_local_test_runs_from_recording_to_playback() {
