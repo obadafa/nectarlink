@@ -49,6 +49,8 @@ class CallAudioFallbackTest {
     fun aRetryThatWontOpenMovesOn() {
         // Mid-call the same way comes back once; when it won't open again, the next one.
         val ways = CallAudio.Fallback(Uplink.entries)
+        assertEquals(Uplink.VOICE_COMMUNICATION, ways.next(Uplink.VOICE_COMMUNICATION, retry = true))
+        assertEquals(Uplink.REDIRECTED, ways.next(Uplink.VOICE_COMMUNICATION, retry = false))
         assertEquals(Uplink.REDIRECTED, ways.next(Uplink.REDIRECTED, retry = true))
         assertEquals(Uplink.ASSISTANT, ways.next(Uplink.REDIRECTED, retry = false))
         assertEquals(Uplink.ASSISTANT, ways.next(Uplink.ASSISTANT, retry = true))
@@ -60,10 +62,13 @@ class CallAudioFallbackTest {
 
     @Test
     fun uplinkTriesPreferredTelephonyFallbacksOnlyAfterExistingWays() {
-        // #1492: existing REDIRECTED and ASSISTANT ways come first, then the telephony-pinned
-        // fallbacks, ending cleanly with null so a failing fallback never loops.
+        // The plain voice communication track pinned to telephony comes first (a tone played
+        // that way reached the other party where the call assistant ways were silent), then
+        // REDIRECTED and ASSISTANT, then the telephony-pinned fallbacks (#1492), ending
+        // cleanly with null so a failing fallback never loops.
         assertEquals(
             listOf(
+                Uplink.VOICE_COMMUNICATION,
                 Uplink.REDIRECTED,
                 Uplink.ASSISTANT,
                 Uplink.ASSISTANT_TELEPHONY,
@@ -80,6 +85,8 @@ class CallAudioFallbackTest {
         }
         assertEquals(
             listOf(
+                Uplink.VOICE_COMMUNICATION,
+                Uplink.VOICE_COMMUNICATION,
                 Uplink.REDIRECTED,
                 Uplink.REDIRECTED,
                 Uplink.ASSISTANT,

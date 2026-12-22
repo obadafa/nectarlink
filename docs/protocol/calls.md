@@ -281,7 +281,11 @@ Some phones pass that check but refuse or drop those streams once a real
 call runs. The helper then falls back, at the start and whenever one stops
 mid-call: for the other party to the plain `VOICE_DOWNLINK` source, then
 `VOICE_CALL`; for the PC's voice to `USAGE_CALL_ASSISTANT` without
-redirection. A fallback source that brings only exact silence for 3 seconds
+redirection. For the PC's voice the helper tries first a plain
+`USAGE_VOICE_COMMUNICATION` track pinned to the `TYPE_TELEPHONY` output
+(`AUDIO_DEVICE_OUT_TELEPHONY_TX`): on some phones the `USAGE_CALL_ASSISTANT`
+tracks open and play without an error while their sound never reaches the
+call, and this one does. A fallback source that brings only exact silence for 3 seconds
 counts as stopped. A stream stopping is never taken for the call ending, and
 the helper never ends the sound by its own look at the call: on some phones
 Telecom asked as the shell, and the audio mode, say no call once the sound is

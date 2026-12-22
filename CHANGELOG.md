@@ -12,6 +12,10 @@ change things that need a step from you, and its notes say so.
   Linux as it does on Windows and macOS: you hear the other person from the PC and talk into the
   PC's microphone (**Settings › Calls › Microphone for calls**), not the phone's. A connected
   phone's Bluetooth microphone is never taken for the PC's.
+- **The PC's voice reaches the call on more phones.** When a call's sound is on the PC, the phone
+  now first plays the PC's microphone into the call as a plain voice-communication track on the
+  telephony output, which works on phones where the call-assistant tracks opened but the other
+  party never heard the PC.
 - **Bluetooth call audio (HFP) switch.** **Settings › Calls › Bluetooth call audio (HFP)**, on by
   default, turns off the offer to carry calls over Bluetooth as a headset.
 - **Hide pages from the sidebar.** In **Settings › Appearance › Sidebar pages › Edit pages**, or

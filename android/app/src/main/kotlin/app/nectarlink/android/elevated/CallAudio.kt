@@ -27,7 +27,8 @@ import kotlin.concurrent.thread
  * It first tries what `AudioManager.getCallDownlinkExtractionAudioRecord` and
  * `getCallUplinkInjectionAudioTrack` build (`VOICE_DOWNLINK` and
  * `USAGE_CALL_ASSISTANT` in call redirection mode), without the `Context` this
- * process doesn't have; the phone's audio HAL must have the telephony Rx/Tx
+ * process doesn't have, after a plain `USAGE_VOICE_COMMUNICATION` track pinned
+ * to the telephony output for the PC's voice ([Uplink]); the phone's audio HAL must have the telephony Rx/Tx
  * devices, which [interceptable] checks. Some phones refuse or drop those once
  * a real call runs (#1183), so it falls back to the plain capture sources and
  * to the call assistant usage without redirection ([Downlink], [Uplink]),
@@ -103,14 +104,23 @@ internal object CallAudio {
     enum class Downlink { REDIRECTED, DOWNLINK, CALL, DOWNLINK_TELEPHONY, CALL_TELEPHONY }
 
     /**
-     * Ways to play into the call, in order: `USAGE_CALL_ASSISTANT` in call
-     * redirection mode, then the same usage without it, then the same usage
+     * Ways to play into the call, in order: `USAGE_VOICE_COMMUNICATION`
      * pinned to the `TYPE_TELEPHONY` output (`AUDIO_DEVICE_OUT_TELEPHONY_TX`)
-     * via `setPreferredDevice`, then `USAGE_MEDIA` pinned to `TYPE_TELEPHONY`
-     * (which triggers Android's `AUDIO_OUTPUT_FLAG_INCALL_MUSIC` path on the
-     * `incall_music_uplink` mix port, #1492).
+     * via `setPreferredDevice`, then `USAGE_CALL_ASSISTANT` in call
+     * redirection mode, then the same usage without it, then the same usage
+     * pinned to `TYPE_TELEPHONY`, then `USAGE_MEDIA` pinned to
+     * `TYPE_TELEPHONY` (which triggers Android's
+     * `AUDIO_OUTPUT_FLAG_INCALL_MUSIC` path on the `incall_music_uplink` mix
+     * port, #1492).
+     *
+     * The first is a plain track, with no system usage and no redirection
+     * mode: a tone played that way into a real call was heard by the other
+     * party on a phone where the `USAGE_CALL_ASSISTANT` ways opened and
+     * played without an error, yet the PC's voice never reached the call.
+     * Nothing tells an opened track whose sound reaches the call from one
+     * whose doesn't, so this order is the only choice there is.
      */
-    enum class Uplink { REDIRECTED, ASSISTANT, ASSISTANT_TELEPHONY, INCALL_MUSIC }
+    enum class Uplink { VOICE_COMMUNICATION, REDIRECTED, ASSISTANT, ASSISTANT_TELEPHONY, INCALL_MUSIC }
 
     /** What the helper does with what a read of the call's sound returned. */
     enum class Read {
@@ -673,17 +683,18 @@ internal object CallAudio {
     /** A track playing into the call the [way] given, already playing. */
     @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
     private fun uplinkTrack(way: Uplink): AudioTrack {
-        val telephony = if (way == Uplink.ASSISTANT_TELEPHONY || way == Uplink.INCALL_MUSIC) {
-            telephonyOutput(outputDevices(), AudioDeviceInfo::getType, AudioDeviceInfo::isSink)
-                ?: error("no telephony output device")
-        } else {
-            null
+        val telephony = when (way) {
+            Uplink.VOICE_COMMUNICATION, Uplink.ASSISTANT_TELEPHONY, Uplink.INCALL_MUSIC ->
+                telephonyOutput(outputDevices(), AudioDeviceInfo::getType, AudioDeviceInfo::isSink)
+                    ?: error("no telephony output device")
+            else -> null
         }
         val attrs = AudioAttributes.Builder().setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-        if (way == Uplink.INCALL_MUSIC) {
-            attrs.setUsage(AudioAttributes.USAGE_MEDIA)
-        } else {
-            attrs.javaClass.getMethod("setSystemUsage", Int::class.javaPrimitiveType).invoke(attrs, USAGE_CALL_ASSISTANT)
+        when (way) {
+            Uplink.VOICE_COMMUNICATION -> attrs.setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+            Uplink.INCALL_MUSIC -> attrs.setUsage(AudioAttributes.USAGE_MEDIA)
+            else -> attrs.javaClass.getMethod("setSystemUsage", Int::class.javaPrimitiveType)
+                .invoke(attrs, USAGE_CALL_ASSISTANT)
         }
         val minBuf = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val builder = AudioTrack.Builder()
