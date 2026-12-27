@@ -327,8 +327,31 @@ internal object CallAudio {
             var heard = false
             var sentChunks = 0L
             var checkedAt = System.nanoTime()
+            // For the log only: how steadily the phone's source hands over the
+            // call's sound (reads returning late or in bursts), every 5 s.
+            var readAt = System.nanoTime()
+            var readsSince = readAt
+            var reads = 0
+            var lateReads = 0
+            var burstReads = 0
+            var longestMs = 0L
             while (true) {
                 val n = hearing.read(chunk, 0, chunk.size)
+                val readNow = System.nanoTime()
+                val gapMs = (readNow - readAt) / 1_000_000
+                readAt = readNow
+                reads++
+                if (gapMs > 40) lateReads++
+                if (gapMs < 5) burstReads++
+                if (gapMs > longestMs) longestMs = gapMs
+                if (readNow - readsSince >= 5_000_000_000L) {
+                    say("call sound: hearing via $hearingKind reads=$reads late=$lateReads bursts=$burstReads longest=${longestMs}ms")
+                    readsSince = readNow
+                    reads = 0
+                    lateReads = 0
+                    burstReads = 0
+                    longestMs = 0
+                }
                 var outcome = afterRead(n, idle)
                 var silence = false
                 if (outcome == Read.SEND && !heard) {
