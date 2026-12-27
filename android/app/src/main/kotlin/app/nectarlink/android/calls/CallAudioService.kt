@@ -25,6 +25,7 @@ import app.nectarlink.android.elevated.CallAudio
 import app.nectarlink.android.elevated.Elevated
 import app.nectarlink.android.elevated.ElevatedCallAudioStream
 import app.nectarlink.android.service.ForegroundServiceStart
+import app.nectarlink.android.service.NetworkAwake
 import app.nectarlink.core.MirrorSendResult
 import app.nectarlink.core.VideoPacketKind
 import app.nectarlink.core.mirrorAudioConfig
@@ -125,6 +126,9 @@ class CallAudioService : Service() {
 
     private fun carry(call: Active) {
         call.startedAt = SystemClock.elapsedRealtime()
+        // Wi-Fi in power save hands the phone's packets over in bursts, one per
+        // beacon (~100 ms): the PC then hears the call in bursts and stutters.
+        NetworkAwake.hold(this, NETWORK_HOLD, NETWORK_HOLD_MS)
         val watch = watch(call)
         scope.launch {
             try {
@@ -281,6 +285,7 @@ class CallAudioService : Service() {
         }
         call?.let { runCatching { it.socket.close() } }
         if (last) {
+            NetworkAwake.release(this, NETWORK_HOLD)
             CallEarpiece.end(this)
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -339,6 +344,8 @@ class CallAudioService : Service() {
 
     companion object {
         private const val TAG = "CallAudioService"
+        private const val NETWORK_HOLD = "call-audio"
+        private const val NETWORK_HOLD_MS = 4 * 60 * 60 * 1000L
 
         /** How often the helper is asked whether the app still plays, and how long it may not. */
         private const val APP_ASK_MS = 2_000L
