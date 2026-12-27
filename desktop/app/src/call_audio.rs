@@ -115,13 +115,23 @@ pub fn gone(device: DeviceId) {
     }
 }
 
-/// Moves `device`'s call in progress here.
+/// Moves `device`'s call in progress here, as this PC answered or dialed it.
 pub fn start(device: DeviceId) {
+    start_call(device, false);
+}
+
+/// Moves `device`'s call in progress here, as asked on the Calls page: when
+/// the call stays where it is, it says why.
+pub fn start_here(device: DeviceId) {
+    start_call(device, true);
+}
+
+fn start_call(device: DeviceId, asked: bool) {
     let Some(call) = crate::calls::active(device) else { return };
     if !available(device) {
         return;
     }
-    begin(device, if call.app.is_some() { Source::AppCall(call.id) } else { Source::Call(call.id) });
+    begin(device, if call.app.is_some() { Source::AppCall(call.id) } else { Source::Call(call.id) }, asked);
 }
 
 /// The phone's voice chats as last asked, for one phone at a time.
@@ -193,10 +203,10 @@ pub fn start_chat(device: DeviceId, package: &str) {
     let chats = CHATS.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let Some((_, Chats::Ready(apps))) = chats.filter(|(d, _)| *d == device) else { return };
     let Some(app) = apps.into_iter().find(|a| a.package == package) else { return };
-    begin(device, Source::Chat { package: app.package, name: app.name });
+    begin(device, Source::Chat { package: app.package, name: app.name }, true);
 }
 
-fn begin(device: DeviceId, source: Source) {
+fn begin(device: DeviceId, source: Source, asked: bool) {
     let Some(node) = core_host::node() else { return };
     if phase() != Phase::Off {
         return;
@@ -218,6 +228,28 @@ fn begin(device: DeviceId, source: Source) {
     }
     core_host::host().hub.changed(Changes::CALLS);
     core_host::spawn(async move {
+        // On Linux a phone connected over Bluetooth (HFP) has its calls' sound
+        // here already, when Bluetooth call audio is on: that is the way then, and
+        // NectarLink's own connection only when it isn't. (Voice chats of apps
+        // don't go over Bluetooth.)
+        #[cfg(target_os = "linux")]
+        if matches!(source, Source::Call(_))
+            && tokio::task::spawn_blocking(move || crate::calls::hfp_carries_calls(device))
+                .await
+                .unwrap_or(false)
+        {
+            tracing::info!("the phone is connected over Bluetooth (HFP): the call's sound stays there");
+            end(device);
+            if asked {
+                show_message(tr!(
+                    "Calls",
+                    "This phone's calls play over Bluetooth. To move this one here over NectarLink, turn off Bluetooth call audio (HFP) in Settings, or disconnect the phone's Bluetooth."
+                ));
+            }
+            return;
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = asked;
         // Ask for the microphone before the call's sound moves here: macOS asks the first time
         // and waits, and the other party would hear nothing meanwhile.
         if let Some(e) = microphone_refused().await {
@@ -248,12 +280,6 @@ fn begin(device: DeviceId, source: Source) {
         }
         // The call plays from these speakers now: not at a volume lowered for it (#1090).
         crate::calls::call_sound_here();
-        // Two routes at once would make the phone a headset as well: its Bluetooth
-        // microphone would then be a source on this PC.
-        #[cfg(target_os = "linux")]
-        let _ = std::thread::Builder::new().name("hfp-release".into()).spawn(|| {
-            crate::platform::bt_hfp::disconnect_audio();
-        });
         let uplink = match node.call_audio_open(device, true).await {
             Ok(stream) => Arc::new(stream),
             Err(e) => {

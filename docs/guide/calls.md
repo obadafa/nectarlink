@@ -64,7 +64,7 @@ Whether your phone allows this is up to its maker: the phone's audio system must
 
 A voice chat in another app (a game party or a chat app) can move to your PC too, on Windows and macOS: on the **Calls** page, under **Voice chats**, click **Find voice chats** and then **On PC** beside the app. The sound goes back to the phone when you leave the chat or click **Back to phone**. This needs `Elevated` on Android 13 or newer.
 
-On Linux, **On PC** works the same way, over NectarLink's own connection. It needs `parec` or `pw-record` (PulseAudio or PipeWire) to record the microphone. Moving a call to the PC lets go of a Bluetooth call audio connection (HFP) made earlier.
+On Linux, **On PC** works the same way, over NectarLink's own connection. It needs `parec` or `pw-record` (PulseAudio or PipeWire) to record the microphone. When **Bluetooth call audio (HFP)** is on and the phone is connected to the PC over Bluetooth, its calls stay on Bluetooth and **On PC** doesn't move them; otherwise (the setting off, or no Bluetooth connection) NectarLink's own connection carries the call.
 
 Calls can also be carried over Bluetooth, as for a headset: with the phone paired in the PC's Bluetooth settings, the **Calls** page offers **Connect PC audio**. If you only want NectarLink's own connection, turn off **Settings › Calls › Bluetooth call audio (HFP)**: the offer goes away and NectarLink never switches the phone's Bluetooth audio profile.
 

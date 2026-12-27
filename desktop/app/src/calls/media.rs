@@ -152,6 +152,15 @@ pub fn hfp_enabled() -> bool {
     HFP_ENABLED.load(Ordering::Relaxed)
 }
 
+/// Whether `device`'s calls go over Bluetooth (HFP) here: Bluetooth call audio
+/// is on in Settings and the phone is connected to this PC over Bluetooth, as
+/// the Calls page says ("Bluetooth connected"). A fresh look, not the page's
+/// cached one, so it blocks for a moment.
+#[cfg(target_os = "linux")]
+pub fn hfp_carries_calls(device: DeviceId) -> bool {
+    hfp_enabled() && refresh_hfp_cache(Some(device)).connected
+}
+
 static HFP_CACHE: Mutex<Option<(Option<DeviceId>, bt_hfp::HfpStatus)>> = Mutex::new(None);
 
 fn refresh_hfp_cache(device: Option<DeviceId>) -> bt_hfp::HfpStatus {
@@ -206,6 +215,11 @@ pub fn connect_pc_audio(device: Option<DeviceId>) {
                 Ok(status) => {
                     if status.connected {
                         call_sound_here();
+                        // Over Bluetooth the call is here: NectarLink's own route ends.
+                        #[cfg(target_os = "linux")]
+                        if let Some(device) = target {
+                            crate::call_audio::stop(device);
+                        }
                     }
                     if let Ok(mut guard) = HFP_CACHE.lock() {
                         *guard = Some((target, status));

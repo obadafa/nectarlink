@@ -18,6 +18,8 @@ change things that need a step from you, and its notes say so.
   party never heard the PC.
 - **Bluetooth call audio (HFP) switch.** **Settings › Calls › Bluetooth call audio (HFP)**, on by
   default, turns off the offer to carry calls over Bluetooth as a headset.
+- **Linux call routing.** With Bluetooth call audio (HFP) on and the phone connected to the PC over
+  Bluetooth, calls stay on Bluetooth; otherwise NectarLink's own connection carries them.
 - **Hide pages from the sidebar.** In **Settings › Appearance › Sidebar pages › Edit pages**, or
   **Reorder pages…** from a right-click in the sidebar, each page has a switch. Turn it off and the
   page's button leaves the sidebar, keeping its place for later; the page still opens from the

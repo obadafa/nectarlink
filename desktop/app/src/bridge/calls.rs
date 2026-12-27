@@ -535,7 +535,7 @@ impl qobject::PhoneCall {
     pub fn move_call_audio(&self, here: bool) {
         let Some((device, _)) = self.rust().call.clone() else { return };
         if here {
-            crate::call_audio::start(device);
+            crate::call_audio::start_here(device);
         } else {
             crate::call_audio::stop(device);
         }
