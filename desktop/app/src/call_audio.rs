@@ -572,15 +572,59 @@ pub fn sink(peer: &DeviceId) -> Option<Arc<dyn MicSink>> {
     if phase().device() != Some(*peer) {
         return None;
     }
-    Some(Arc::new(Sink { peer: *peer, player: Mutex::new(None) }))
+    Some(Arc::new(Sink { peer: *peer, arrivals: Mutex::new(Arrivals::default()), player: Mutex::new(None) }))
 }
 
 struct Sink {
     peer: DeviceId,
+    arrivals: Mutex<Arrivals>,
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     player: Mutex<Option<crate::platform::audio_out::Player>>,
     #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
     player: Mutex<Option<()>>,
+}
+
+/// How the phone's sound arrives, logged every 5 s: chunks, the longest gap
+/// between two, how many came more than 40 ms after the last or in a burst
+/// (under 5 ms after it), and the longest gap in the phone's own capture
+/// times, to tell a phone that captures in bursts from a network that delivers
+/// in them.
+#[derive(Default)]
+struct Arrivals {
+    last: Option<(std::time::Instant, u64)>,
+    since: Option<std::time::Instant>,
+    chunks: u32,
+    late: u32,
+    bursts: u32,
+    max_gap_ms: u128,
+    max_capture_gap_ms: u64,
+}
+
+impl Arrivals {
+    fn note(&mut self, time_us: u64) {
+        let now = std::time::Instant::now();
+        if let Some((at, capture)) = self.last {
+            let gap = now.duration_since(at).as_millis();
+            self.max_gap_ms = self.max_gap_ms.max(gap);
+            self.late += u32::from(gap > 40);
+            self.bursts += u32::from(gap < 5);
+            self.max_capture_gap_ms = self.max_capture_gap_ms.max(time_us.saturating_sub(capture) / 1000);
+        }
+        self.last = Some((now, time_us));
+        self.chunks += 1;
+        let since = *self.since.get_or_insert(now);
+        if now.duration_since(since).as_secs() >= 5 {
+            tracing::info!(
+                chunks = self.chunks,
+                late = self.late,
+                bursts = self.bursts,
+                max_gap_ms = self.max_gap_ms as u64,
+                max_capture_gap_ms = self.max_capture_gap_ms,
+                "the phone's call sound arriving"
+            );
+            *self = Self { last: self.last, since: Some(now), ..Self::default() };
+        }
+    }
 }
 
 impl MicSink for Sink {
@@ -596,7 +640,8 @@ impl MicSink for Sink {
         let _ = config;
     }
 
-    fn audio(&self, _time_us: u64, data: Vec<u8>) {
+    fn audio(&self, time_us: u64, data: Vec<u8>) {
+        self.arrivals.lock().unwrap_or_else(|e| e.into_inner()).note(time_us);
         #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
         if let Some(player) = self.player.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
             player.push(data);
