@@ -1258,10 +1258,10 @@ Item {
             }
             // Near the top, by scrolling or because the messages loaded don't fill the
             // view (some of them were deleted here).
-            function loadOlderIfNeeded(short) {
+            function loadOlderIfNeeded(fewMessages) {
                 if (!Messages.more || Messages.loadingOlder || count === 0)
                     return
-                if (!short && contentY - originY > 240)
+                if (!fewMessages && contentY - originY > 240)
                     return
                 Messages.loadOlder()
             }
